@@ -1,0 +1,26 @@
+# hideoOS Data Saving & Persistence Roadmap
+# File: hideoos_storage.todo
+
+[BLOCK_DEVICE_LAYER]
+- [ ] Implement ATA/AHCI disk driver for raw sector read/write (LBA28 / LBA48)
+- [ ] Add NVMe queue initialization stub for modern solid-state storage
+- [ ] Create block cache buffer to batch small sector writes and reduce disk I/O
+- [ ] Implement read-only detection for live ISO / recovery boot media
+
+[FILESYSTEM_ENGINE]
+- [ ] Design lightweight hideoFS superblock layout (magic bytes, block size, inode count)
+- [ ] Build bitmap allocator for tracking free and used data blocks
+- [ ] Implement basic file operations: `hfs_open()`, `hfs_read()`, `hfs_write()`, `hfs_close()`
+- [ ] Add directory table support for `/sys`, `/usr`, `/cfg`, and `/tmp`
+- [ ] Implement journaling or copy-on-write (CoW) commits to prevent corruption on sudden power loss
+
+[SYSTEM_STATE_AND_CONFIG]
+- [ ] Serialize bootloader flags (lock state, boot target) to NVRAM / EFI variables
+- [ ] Save system configuration and user preferences to `/cfg/system.dat`
+- [ ] Implement crash dump writer to flush VGA buffer and register state to `/sys/panic.log` on `%15` halt
+- [ ] Add `sync` command to the hideoOS terminal to manually flush dirty buffers to disk
+
+[SECURITY_AND_VERIFICATION]
+- [ ] Compute CRC32 or SHA-256 checksums for saved configuration blocks
+- [ ] Enforce read-only locks on `/sys` partitions when bootloader lock state is `0x00`
+- [ ] Zero out temporary RAM buffers after writing sensitive user data
