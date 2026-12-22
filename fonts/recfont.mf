@@ -1,0 +1,32 @@
+% rectfont.mf - Every letter is a single solid rectangle
+
+mode_setup;
+
+% Font dimensions
+em# := 10pt#;
+cap# := 7pt#;
+x_height# := 5pt#;
+bar_width# := 5pt#;
+
+define_pixels(em, cap, x_height, bar_width);
+
+% Macro to draw a filled rectangle from (0,0) to (w,h)
+def draw_rect(expr w, h) =
+  fill (0,0) -- (w,0) -- (w,h) -- (0,h) -- cycle;
+enddef;
+
+% Uppercase letters A-Z (ASCII 65 to 90)
+for code = 65 upto 90:
+  beginchar(code, bar_width#, cap#, 0);
+    draw_rect(w, h);
+  endchar;
+endfor;
+
+% Lowercase letters a-z (ASCII 97 to 122)
+for code = 97 upto 122:
+  beginchar(code, bar_width#, x_height#, 0);
+    draw_rect(w, h);
+  endchar;
+endfor;
+
+end.
