@@ -1,0 +1,46 @@
+// bootloader_warn.cstub
+// hideoOS Verified Boot & Unlocked Bootloader Warning Stub
+
+#stub_arch x86_freestanding
+#stub_target hideoos_boot
+
+import stub::vga_text as vga;
+import stub::pit_timer as timer;
+import stub::boot_flags as flags;
+
+const VGA_COLOR_YELLOW_ON_BLACK = 0x0E;
+const VGA_COLOR_RED_ON_BLACK    = 0x0C;
+const VGA_COLOR_WHITE_ON_BLACK  = 0x0F;
+
+stub fn draw_warning_banner() -> void {
+    vga::clear_screen(VGA_COLOR_WHITE_ON_BLACK);
+
+    vga::print_at(2, 2,  "[!] hideoOS VERIFIED BOOT WARNING [!]", VGA_COLOR_RED_ON_BLACK);
+    vga::print_at(2, 4,  "The bootloader is UNLOCKED and software integrity", VGA_COLOR_YELLOW_ON_BLACK);
+    vga::print_at(2, 5,  "cannot be guaranteed. Any data stored on this", VGA_COLOR_YELLOW_ON_BLACK);
+    vga::print_at(2, 6,  "device may be accessible to attackers.", VGA_COLOR_YELLOW_ON_BLACK);
+    vga::print_at(2, 8,  "Press POWER to pause boot, or wait 10 seconds", VGA_COLOR_WHITE_ON_BLACK);
+    vga::print_at(2, 9,  "to continue loading hideoOS...", VGA_COLOR_WHITE_ON_BLACK);
+}
+
+#[entry_stub]
+stub fn hideoos_verify_boot_stub() -> i32 {
+    let lock_state: u8 = flags::read_lock_register();
+
+    // 0x00 = Locked/Verified, 0x01 = Unlocked
+    if (lock_state != 0x00) {
+        draw_warning_banner();
+
+        // Count down 10 seconds via PIT stub
+        let mut seconds_left: i32 = 10;
+        while (seconds_left > 0) {
+            vga::print_int_at(2, 11, seconds_left, VGA_COLOR_RED_ON_BLACK);
+            vga::print_at(5, 11, "seconds remaining... ", VGA_COLOR_WHITE_ON_BLACK);
+            timer::sleep_ms(1000);
+            seconds_left -= 1;
+        }
+    }
+
+    // Hand off execution to the next boot stage
+    return 0;
+}
