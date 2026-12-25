@@ -28,7 +28,7 @@ start:
     mov dl, [boot_drive]
     int 0x13
     jc disk_error
-
+     add "logo.c"
     call simulate_download
 
     mov si, msg_booting
