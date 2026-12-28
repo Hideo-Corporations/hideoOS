@@ -1,0 +1,59 @@
+================================================================================
+hideoOS KERNEL SPECIFICATION: MEMORYDUMP MODE VARIABLES & DUMP LISTS
+================================================================================
+
+1. MEMORY VARIABLES (RUNTIME & DIAGNOSTIC STATE)
+--------------------------------------------------------------------------------
+[Core Buffer & Display Variables]
+VGA_BUFFER         = 0xB8000    ; Base physical address for VGA text mode
+VGA_WIDTH          = 80         ; Screen columns
+VGA_HEIGHT         = 25         ; Screen rows
+bg_attr            = 0x1F       ; White text on Blue background
+highlight_attr     = 0x1E       ; Yellow text on Blue background
+panic_attr         = 0x4F       ; White text on Red background (critical fault)
+
+[Memory Target & Bounds Variables]
+dump_addr          = 0x00000000 ; Starting physical or virtual address to inspect
+byte_count         = 0          ; Total number of bytes requested for inspection
+max_rows           = 14         ; Maximum visible hex rows per screen page
+bytes_per_row      = 16         ; Standard 16-byte alignment per dump line
+page_offset        = 0          ; Current scroll offset when paging through RAM
+is_dump_active     = false      ; State flag indicating MemoryDump mode lock
+dump_reason_code   = 0x00000000 ; Fault or trigger identifier code
+
+[CPU Register Snapshot Variables (CPUState)]
+eax = 0x00000000, ebx = 0x00000000, ecx = 0x00000000, edx = 0x00000000
+esi = 0x00000000, edi = 0x00000000, ebp = 0x00000000, esp = 0x00000000
+eip = 0x00000000, eflags = 0x00000000
+cr0 = 0x00000000, cr2 = 0x00000000, cr3 = 0x00000000
+
+
+2. LISTS FOR DUMPS (MEMORY REGIONS, FAULTS & SNAPSHOT QUEUES)
+--------------------------------------------------------------------------------
+[Standard Memory Regions List]
+0x00000000 - 0x000003FF : Real-Mode Interrupt Vector Table (IVT)
+0x00000400 - 0x000004FF : BIOS Data Area (BDA)
+0x00007C00 - 0x00007DFF : Bootloader Sector (MBR / Stage 1)
+0x00080000 - 0x0009FFFF : Extended BIOS Data Area (EBDA)
+0x000A0000 - 0x000BFFFF : Video Display Memory (VGA / Framebuffer)
+0x000C0000 - 0x000FFFFF : System BIOS ROM & Hardware Mapped I/O
+0x00100000 - 0x00FFFFFF : hideoOS Kernel Code, Data & BSS Segments
+0xDYNAMIC  - 0xDYNAMIC  : Active Kernel Stack Frame (ESP - 0x100 to ESP + 0x100)
+
+[Trigger & Fault Classification List]
+DUMP_MANUAL_CLI    = 0x01 ; User-initiated dump via terminal command
+DUMP_DIV_ZERO      = 0x02 ; CPU Exception 0x00 (Divide-by-Zero)
+DUMP_INVALID_OP    = 0x03 ; CPU Exception 0x06 (Invalid Opcode)
+DUMP_DOUBLE_FAULT  = 0x04 ; CPU Exception 0x08 (Double Fault)
+DUMP_GP_FAULT      = 0x05 ; CPU Exception 0x0D (General Protection Fault)
+DUMP_PAGE_FAULT    = 0x06 ; CPU Exception 0x0E (Page Fault - inspect CR2)
+DUMP_MEM_OVERFLOW  = 0x07 ; Background RAM / 256 KB session limit breach
+DUMP_KERNEL_PANIC  = 0xFF ; Unrecoverable kernel assertion failure
+
+[Dump Entry Queue / Ring Buffer Structure]
+Entry_ID           = uint32_t ; Sequential index of captured dump snapshot
+Timestamp_Ticks    = uint64_t ; PIT timer tick count at capture
+Target_Address     = uint32_t ; Base memory address captured
+Length             = uint32_t ; Byte count saved in snapshot
+Checksum           = uint32_t ; Integrity hash of dumped byte range
+================================================================================
