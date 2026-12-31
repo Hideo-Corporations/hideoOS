@@ -1,138 +1,76 @@
-/*
- * Hideo OS – Pixelated Purple-to-Cyan Logo (1974–1984 style)
- * Compile: gcc -o hideo_logo hideo_logo.c `sdl2-config --cflags --libs`
- * Run:     ./hideo_logo
- */
+/* logo.c - hideoOS Boot Logo Renderer (Optimized) */
+#include <stdint.h>
+#include <stddef.h>
 
-#include <SDL2/SDL.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdbool.h>
+#define LOGO_WIDTH  16
+#define LOGO_HEIGHT 16
 
-#define WINDOW_W   640
-#define WINDOW_H   480
-#define PIXEL_SIZE 8          /* each "logical" pixel is 8×8 real pixels */
-
-/* Logical logo size (in big pixels) */
-#define LOGO_W  32
-#define LOGO_H  24
-
-/* Simple 1-bit mask for a chunky "H" (1 = on, 0 = off) */
-static const uint8_t logo_mask[LOGO_H][LOGO_W] = {
-    /* 0 */ {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    /* 1 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /* 2 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /* 3 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /* 4 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /* 5 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /* 6 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /* 7 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /* 8 */ {0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0},
-    /* 9 */ {0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0},
-    /*10 */ {0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0},
-    /*11 */ {0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0},
-    /*12 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*13 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*14 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*15 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*16 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*17 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*18 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*19 */ {0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0},
-    /*20 */ {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    /*21 */ {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    /*22 */ {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    /*23 */ {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+/* Preserved 0/1 bitmap graphics array stored in read-only memory */
+static const uint8_t hideo_logo_bitmap[LOGO_HEIGHT][LOGO_WIDTH] = {
+    {0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0},
+    {0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0},
+    {0,1,1,0,0,0,0,0,0,0,0,0,0,1,1,0},
+    {1,1,0,0,1,1,0,0,0,0,1,1,0,0,1,1},
+    {1,0,0,0,1,1,0,0,0,0,1,1,0,0,0,1},
+    {1,0,0,0,1,1,0,0,0,0,1,1,0,0,0,1},
+    {1,0,0,0,1,1,1,1,1,1,1,1,0,0,0,1},
+    {1,0,0,0,1,1,1,1,1,1,1,1,0,0,0,1},
+    {1,0,0,0,1,1,0,0,0,0,1,1,0,0,0,1},
+    {1,0,0,0,1,1,0,0,0,0,1,1,0,0,0,1},
+    {1,0,0,0,1,1,0,0,0,0,1,1,0,0,0,1},
+    {1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1},
+    {0,1,1,0,0,0,0,0,0,0,0,0,0,1,1,0},
+    {0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0},
+    {0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
 };
 
-/* Linear interpolation between two colours */
-static void lerp_color(Uint8 r1, Uint8 g1, Uint8 b1,
-                       Uint8 r2, Uint8 g2, Uint8 b2,
-                       float t,
-                       Uint8 *r, Uint8 *g, Uint8 *b)
-{
-    *r = (Uint8)(r1 + t * (r2 - r1));
-    *g = (Uint8)(g1 + t * (g2 - g1));
-    *b = (Uint8)(b1 + t * (b2 - b1));
-}
+typedef struct {
+    uint32_t *buffer;
+    uint32_t  width;
+    uint32_t  height;
+    uint32_t  pitch_pixels; /* pitch in 32-bit pixels (pitch_bytes / 4) */
+} hideo_fb_t;
 
-int main(int argc, char *argv[])
-{
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-        fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
-        return 1;
+/* Renders the boot logo centered or at (pos_x, pos_y) with 1-bit color mapping */
+void hideo_logo_draw(const hideo_fb_t *fb, uint32_t pos_x, uint32_t pos_y,
+                     uint32_t fg_color, uint32_t bg_color, uint8_t transparent_bg) {
+    if (!fb || !fb->buffer || pos_x >= fb->width || pos_y >= fb->height) {
+        return;
     }
 
-    SDL_Window *win = SDL_CreateWindow(
-        "Hideo OS – 1974-1984 Pixel Logo",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        WINDOW_W, WINDOW_H,
-        SDL_WINDOW_SHOWN);
+    /* Pre-clamp draw bounds once instead of checking inside the pixel loop */
+    uint32_t max_y = (pos_y + LOGO_HEIGHT > fb->height) ? (fb->height - pos_y) : LOGO_HEIGHT;
+    uint32_t max_x = (pos_x + LOGO_WIDTH  > fb->width)  ? (fb->width  - pos_x) : LOGO_WIDTH;
 
-    if (!win) {
-        fprintf(stderr, "Could not create window: %s\n", SDL_GetError());
-        SDL_Quit();
-        return 1;
-    }
+    for (uint32_t y = 0; y < max_y; ++y) {
+        uint32_t *row_ptr = fb->buffer + ((pos_y + y) * fb->pitch_pixels) + pos_x;
+        const uint8_t *bmp_row = hideo_logo_bitmap[y];
 
-    SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
-    if (!ren) {
-        fprintf(stderr, "Could not create renderer: %s\n", SDL_GetError());
-        SDL_DestroyWindow(win);
-        SDL_Quit();
-        return 1;
-    }
-
-    /* Centre the logo */
-    int offset_x = (WINDOW_W - LOGO_W * PIXEL_SIZE) / 2;
-    int offset_y = (WINDOW_H - LOGO_H * PIXEL_SIZE) / 2;
-
-    bool running = true;
-    SDL_Event e;
-
-    while (running) {
-        while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_QUIT)
-                running = false;
-            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)
-                running = false;
-        }
-
-        /* Clear to classic black */
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-        SDL_RenderClear(ren);
-
-        /* Draw the pixelated logo with purple → cyan vertical gradient */
-        for (int y = 0; y < LOGO_H; y++) {
-            float t = (float)y / (LOGO_H - 1);   /* 0 = top, 1 = bottom */
-
-            /* Purple (top) → Cyan (bottom) */
-            Uint8 r, g, b;
-            lerp_color(128, 0, 192,   /* purple-ish */
-                       0, 220, 220,   /* cyan */
-                       t, &r, &g, &b);
-
-            SDL_SetRenderDrawColor(ren, r, g, b, 255);
-
-            for (int x = 0; x < LOGO_W; x++) {
-                if (logo_mask[y][x]) {
-                    SDL_Rect pixel = {
-                        offset_x + x * PIXEL_SIZE,
-                        offset_y + y * PIXEL_SIZE,
-                        PIXEL_SIZE,
-                        PIXEL_SIZE
-                    };
-                    SDL_RenderFillRect(ren, &pixel);
-                }
+        for (uint32_t x = 0; x < max_x; ++x) {
+            uint8_t bit = bmp_row[x];
+            if (bit) {
+                row_ptr[x] = fg_color;
+            } else if (!transparent_bg) {
+                row_ptr[x] = bg_color;
             }
         }
+    }
+}
 
-        SDL_RenderPresent(ren);
-        SDL_Delay(16);   /* \~60 fps */
+/* Clears only the bounding box of the boot logo to make it disappear cleanly */
+void hideo_logo_hide(const hideo_fb_t *fb, uint32_t pos_x, uint32_t pos_y, uint32_t clear_color) {
+    if (!fb || !fb->buffer || pos_x >= fb->width || pos_y >= fb->height) {
+        return;
     }
 
-    SDL_DestroyRenderer(ren);
-    SDL_DestroyWindow(win);
-    SDL_Quit();
-    return 0;
+    uint32_t max_y = (pos_y + LOGO_HEIGHT > fb->height) ? (fb->height - pos_y) : LOGO_HEIGHT;
+    uint32_t max_x = (pos_x + LOGO_WIDTH  > fb->width)  ? (fb->width  - pos_x) : LOGO_WIDTH;
+
+    for (uint32_t y = 0; y < max_y; ++y) {
+        uint32_t *row_ptr = fb->buffer + ((pos_y + y) * fb->pitch_pixels) + pos_x;
+        for (uint32_t x = 0; x < max_x; ++x) {
+            row_ptr[x] = clear_color;
+        }
+    }
 }
