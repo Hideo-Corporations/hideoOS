@@ -1,0 +1,116 @@
+#!/usr/bin/env gst
+Object subclass: HideoDumpLoader [
+
+    | sourcePath targetAttributes loadedBytes isValidHeader |
+
+    HideoDumpLoader class >> new [
+        ^ super new initialize
+    ]
+
+    initialize [
+        sourcePath := '/boot/hideo/dumps/last_crash.dmp'.
+        targetAttributes := HideoMemoryDumpAttributes new.
+        loadedBytes := ByteArray new: 0.
+        isValidHeader := false.
+    ]
+
+    sourcePath [ ^ sourcePath ]
+    sourcePath: aPath [ sourcePath := aPath ]
+    attributes [ ^ targetAttributes ]
+    isValidHeader [ ^ isValidHeader ]
+
+    validateMagicBytes: aByteArray [
+        "Verify hideoOS dump magic signature: 'HDMP' (16r48 16r44 16r4D 16r50)"
+        aByteArray size < 4 ifTrue: [ ^ false ].
+        isValidHeader := ((aByteArray at: 1) = 16r48)
+            and: [ ((aByteArray at: 2) = 16r44)
+            and: [ ((aByteArray at: 3) = 16r4D)
+            and: [ (aByteArray at: 4) = 16r50 ] ] ].
+        ^ isValidHeader
+    ]
+
+    readUInt32From: aByteArray at: offset [
+        "Little-endian 32-bit unsigned integer decoder"
+
+        | b0 b1 b2 b3 |
+        b0 := aByteArray at: offset.
+        b1 := aByteArray at: offset + 1.
+        b2 := aByteArray at: offset + 2.
+        b3 := aByteArray at: offset + 3.
+        ^ b0 + (b1 bitShift: 8) + (b2 bitShift: 16) + (b3 bitShift: 24)
+    ]
+
+    loadFromBytes: aByteArray [
+
+        | faultCode startAddr endAddr eipVal espVal cr2Val payload |
+        (self validateMagicBytes: aByteArray) ifFalse: [
+            Transcript show: '[DumpLoader] Invalid hideoOS dump header.'; cr.
+            ^ false
+        ].
+
+        loadedBytes := aByteArray.
+
+        "Header layout (bytes 5..28): faultCode, startAddr, endAddr, EIP, ESP, CR2"
+        aByteArray size >= 28 ifTrue: [
+            faultCode := self readUInt32From: aByteArray at: 5.
+            startAddr := self readUInt32From: aByteArray at: 9.
+            endAddr   := self readUInt32From: aByteArray at: 13.
+            eipVal    := self readUInt32From: aByteArray at: 17.
+            espVal    := self readUInt32From: aByteArray at: 21.
+            cr2Val    := self readUInt32From: aByteArray at: 25.
+
+            targetAttributes
+                faultTriggerCode: faultCode;
+                dumpStartAddress: startAddr;
+                dumpEndAddress: endAddr;
+                setRegister: #eip value: eipVal;
+                setRegister: #esp value: espVal;
+                setRegister: #cr2 value: cr2Val.
+        ].
+
+        "Extract payload bytes starting at byte 29 into snapshot ring buffer"
+        aByteArray size > 28 ifTrue: [
+            payload := aByteArray copyFrom: 29 to: aByteArray size.
+            targetAttributes recordSnapshot: payload atAddress: (targetAttributes dumpStartAddress).
+        ].
+
+        Transcript show: '[DumpLoader] Successfully loaded MemoryDump payload.'; cr.
+        ^ true
+    ]
+
+    loadFromFile: aFilePath [
+
+        | stream rawData |
+        self sourcePath: aFilePath.
+        [
+            stream := FileStream open: sourcePath mode: FileStream read.
+            rawData := stream contents asByteArray.
+            stream close.
+            ^ self loadFromBytes: rawData
+        ] on: Error do: [ :ex |
+            Transcript show: '[DumpLoader] Failed to read dump file: ', sourcePath; cr.
+            ^ false
+        ].
+    ]
+]
+
+"--- Entrypoint when executed directly as ./DumpLoader ---"
+
+| loader sampleHeader |
+loader := HideoDumpLoader new.
+
+"Example in-memory verification buffer ('HDMP' + fault 0x0E + metadata + 4 payload bytes)"
+sampleHeader := #[
+    16r48 16r44 16r4D 16r50
+    16r0E 16r00 16r00 16r00
+    16r00 16r00 16r10 16r00
+    16rFF 16rFF 16r1F 16r00
+    16r20 16r4A 16r10 16r00
+    16r00 16rF0 16r1F 16r00
+    16r00 16r00 16r00 16r00
+    16r55 16r89 16rE5 16r83
+].
+
+(loader loadFromBytes: sampleHeader) ifTrue: [
+    Transcript show: (String streamContents: [ :s | loader attributes printSummaryOn: s ]).
+].
