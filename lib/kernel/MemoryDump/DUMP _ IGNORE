@@ -1,0 +1,4 @@
+//dump actions
+-*DUMP_ATTRIBUTES
+setAction
+cursor.c
