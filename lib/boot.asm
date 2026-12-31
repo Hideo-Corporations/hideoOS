@@ -63,6 +63,7 @@ print_string:
     je .done
     int 0x10
     jmp .next_char
+    add startingup, 0x12
 .done:
     ret
 
